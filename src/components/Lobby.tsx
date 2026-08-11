@@ -463,11 +463,30 @@ export const Lobby: React.FC<LobbyProps> = ({
                 </label>
                 <input
                   type="text"
-                  maxLength={10}
-                  placeholder="VD: 89412..."
+                  maxLength={100}
+                  placeholder="VD: 89412 hoặc dán link mời..."
                   value={joinRoomCode}
-                  onChange={(e) => setJoinRoomCode(e.target.value.toUpperCase())}
-                  className="w-full px-4 py-3 bg-slate-950 border border-pink-500/40 rounded-xl text-lg font-mono font-black text-pink-300 tracking-widest focus:outline-none focus:border-pink-400 text-center uppercase placeholder:text-slate-600"
+                  onChange={(e) => {
+                    const val = e.target.value.trim();
+                    if (val.includes('room=')) {
+                      try {
+                        const url = new URL(val);
+                        const r = url.searchParams.get('room');
+                        if (r) {
+                          setJoinRoomCode(r.toUpperCase());
+                          return;
+                        }
+                      } catch {
+                        const match = val.match(/room=([A-Za-z0-9]+)/i);
+                        if (match && match[1]) {
+                          setJoinRoomCode(match[1].toUpperCase());
+                          return;
+                        }
+                      }
+                    }
+                    setJoinRoomCode(val.toUpperCase());
+                  }}
+                  className="w-full px-4 py-3 bg-slate-950 border border-pink-500/40 rounded-xl text-lg font-mono font-black text-pink-300 tracking-widest focus:outline-none focus:border-pink-400 text-center uppercase placeholder:text-slate-600 placeholder:text-xs placeholder:font-normal"
                 />
               </div>
 

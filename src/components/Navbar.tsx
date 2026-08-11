@@ -1,5 +1,5 @@
-import React from 'react';
-import { Volume2, VolumeX, Swords, Wifi, ArrowLeft, Share2, QrCode } from 'lucide-react';
+import React, { useState } from 'react';
+import { Volume2, VolumeX, Swords, Wifi, ArrowLeft, Share2, QrCode, Check } from 'lucide-react';
 import { PlayType, GameMode } from '../types/game';
 import { audioService } from '../services/audioService';
 
@@ -26,6 +26,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenQR,
   onShareLink
 }) => {
+  const [copiedRecently, setCopiedRecently] = useState(false);
+
   const getModeLabel = (mode: GameMode) => {
     switch (mode) {
       case 'vanishing3x3': return '🔥 XO Vô Tận 3x3';
@@ -43,6 +45,14 @@ export const Navbar: React.FC<NavbarProps> = ({
     if (ms <= 60) return '#06d6a0'; // green
     if (ms <= 150) return '#ffb703'; // yellow
     return '#ff0077'; // red
+  };
+
+  const handleShareClick = () => {
+    if (onShareLink) {
+      onShareLink();
+      setCopiedRecently(true);
+      setTimeout(() => setCopiedRecently(false), 2000);
+    }
   };
 
   return (
@@ -85,16 +95,26 @@ export const Navbar: React.FC<NavbarProps> = ({
           </span>
 
           {playType === 'online_p2p' && roomCode && (
-            <div className="flex items-center gap-1 bg-cyan-950/60 border border-cyan-500/40 rounded-xl px-2.5 py-1 text-xs text-cyan-300">
+            <div className="flex items-center gap-1.5 bg-cyan-950/60 border border-cyan-500/40 rounded-xl px-2.5 py-1 text-xs text-cyan-300">
               <span className="text-slate-400">Phòng:</span>
-              <span className="font-mono font-bold tracking-widest text-cyan-200">{roomCode}</span>
+              <button
+                onClick={handleShareClick}
+                className="font-mono font-bold tracking-widest text-cyan-200 hover:text-white transition-colors cursor-pointer"
+                title="Click để sao chép link mời"
+              >
+                {roomCode}
+              </button>
               {onShareLink && (
                 <button
-                  onClick={onShareLink}
+                  onClick={handleShareClick}
                   className="p-1 hover:text-white hover:bg-cyan-500/20 rounded transition-colors"
                   title="Sao chép link mời"
                 >
-                  <Share2 className="w-3.5 h-3.5" />
+                  {copiedRecently ? (
+                    <Check className="w-3.5 h-3.5 text-green-300" />
+                  ) : (
+                    <Share2 className="w-3.5 h-3.5" />
+                  )}
                 </button>
               )}
               {onOpenQR && (

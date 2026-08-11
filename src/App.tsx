@@ -29,7 +29,8 @@ import { ChatDrawer } from './components/ChatDrawer';
 import { VictoryModal } from './components/VictoryModal';
 import { QRCodeModal } from './components/QRCodeModal';
 
-import { Share2, QrCode, Flag, RefreshCw } from 'lucide-react';
+import { Share2, QrCode, Flag, RefreshCw, Copy, Check } from 'lucide-react';
+import { copyToClipboard, getInviteUrl, shareInvite, canNativeShare } from './utils/clipboard';
 
 const INITIAL_POWER_UPS = { bomb: 1, freeze: 1, swap: 1 };
 
@@ -95,6 +96,7 @@ export function App() {
   const [showQRModal, setShowQRModal] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedRoomCode, setCopiedRoomCode] = useState(false);
 
   // Synchronized REFS to completely avoid stale closures in P2P event callbacks
   const boardRef = useRef<(PlayerSymbol | null)[][]>([]);
@@ -131,7 +133,16 @@ export function App() {
     if (roomParam) {
       setRoomCode(roomParam.toUpperCase());
     }
-    if (modeParam && ['classic3x3', 'vanishing3x3', 'caro10x10', 'caro15x15', 'powerup3x3'].includes(modeParam)) {
+    const VALID_MODES: GameMode[] = [
+      'classic3x3',
+      'vanishing3x3',
+      'vanishing5x5',
+      'caro10x10',
+      'caro15x15',
+      'caro_vanishing',
+      'powerup3x3'
+    ];
+    if (modeParam && VALID_MODES.includes(modeParam)) {
       const parsedTimer = timerParam ? parseInt(timerParam, 10) : 10;
       setSettings({
         mode: modeParam,
@@ -856,12 +867,39 @@ export function App() {
     }
   };
 
-  const handleCopyShareLink = () => {
+  const handleCopyShareLink = async () => {
     audioService.playClick();
-    const shareUrl = `${window.location.origin}${window.location.pathname}?room=${roomCode}&mode=${settings.mode}&timer=${settings.timerSeconds}`;
-    navigator.clipboard.writeText(shareUrl);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2000);
+    const shareUrl = getInviteUrl(roomCode, settings.mode, settings.timerSeconds);
+    const success = await copyToClipboard(shareUrl);
+    if (success) {
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    }
+  };
+
+  const handleCopyRoomCode = async () => {
+    if (!roomCode) return;
+    audioService.playClick();
+    const success = await copyToClipboard(roomCode);
+    if (success) {
+      setCopiedRoomCode(true);
+      setTimeout(() => setCopiedRoomCode(false), 2000);
+    }
+  };
+
+  const handleNativeShare = async () => {
+    if (!roomCode) return;
+    audioService.playClick();
+    const shareUrl = getInviteUrl(roomCode, settings.mode, settings.timerSeconds);
+    const res = await shareInvite(
+      'Vào phòng chơi Cyber XO cùng tôi!',
+      `Vào phòng ${roomCode} để cùng đấu cờ với tôi ngay:`,
+      shareUrl
+    );
+    if (res.method === 'copy' && res.success) {
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    }
   };
 
   return (
@@ -944,21 +982,47 @@ export function App() {
               </span>
             </div>
 
-            {/* Room Code Display */}
+            {/* Room Code Display (Click to copy code) */}
             <div className="p-4 rounded-2xl bg-slate-950/80 border border-cyan-500/30 space-y-2">
               <span className="text-xs font-semibold text-slate-400">MÃ PHÒNG CỦA BẠN:</span>
-              <div className="font-mono font-black text-4xl text-cyan-300 tracking-widest">
-                {roomCode}
-              </div>
+              <button
+                onClick={handleCopyRoomCode}
+                className="w-full flex items-center justify-center gap-2 group cursor-pointer"
+                title="Click để sao chép mã phòng"
+              >
+                <span className="font-mono font-black text-4xl text-cyan-300 tracking-widest group-hover:text-cyan-200 transition-colors">
+                  {roomCode}
+                </span>
+                {copiedRoomCode ? (
+                  <Check className="w-5 h-5 text-green-300" />
+                ) : (
+                  <Copy className="w-5 h-5 text-cyan-400/60 group-hover:text-cyan-300 transition-colors" />
+                )}
+              </button>
+              {copiedRoomCode && (
+                <p className="text-[11px] text-green-400 font-bold animate-in fade-in">
+                  ✓ Đã sao chép mã phòng!
+                </p>
+              )}
             </div>
 
             {/* Action buttons */}
             <div className="flex flex-col gap-2.5">
+              {canNativeShare() && (
+                <button
+                  onClick={handleNativeShare}
+                  className="btn-cyber btn-cyber-pink w-full py-3 text-sm flex items-center justify-center gap-2"
+                >
+                  <Share2 className="w-4 h-4" />
+                  <span>CHIA SẺ QUA ỨNG DỤNG (ZALO, FB...)</span>
+                </button>
+              )}
+
               <button
                 onClick={handleCopyShareLink}
                 className="btn-cyber btn-cyber-primary w-full py-3 text-sm flex items-center justify-center gap-2"
               >
-                <Share2 className="w-4 h-4" />
+                {copiedLink ? <Check className="w-4 h-4 text-green-300" /> : <Copy className="w-4 h-4" />}
                 <span>{copiedLink ? 'ĐÃ SAO CHÉP LINK MỜI!' : 'SAO CHÉP LINK MỜI BẠN BÈ'}</span>
               </button>
 
