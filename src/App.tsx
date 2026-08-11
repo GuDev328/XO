@@ -1025,6 +1025,8 @@ export function App() {
               <BoardCaro
                 board={board}
                 size={getBoardSize(settings.mode)}
+                mode={settings.mode}
+                vanishingPieces={vanishingPieces}
                 lastMove={lastMove}
                 winningLine={winState?.winningLine || null}
                 disabled={

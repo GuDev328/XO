@@ -15,7 +15,7 @@ export class AIService {
     if (difficulty === 'easy' && Math.random() < 0.7) {
       return this.getRandomMove(board);
     }
-    if (difficulty === 'medium' && Math.random() < 0.4) {
+    if (difficulty === 'medium' && Math.random() < 0.35) {
       return this.getRandomMove(board);
     }
 
@@ -27,8 +27,9 @@ export class AIService {
       return this.getVanishingMove(board, aiSymbol, vanishingPieces);
     }
 
-    // For Caro 10x10 / 15x15
-    return this.getCaroMove(board, aiSymbol);
+    // For 5x5 and Caro 10x10 / 15x15 / Caro Vanishing
+    const winTarget = mode === 'vanishing5x5' ? 4 : 5;
+    return this.getCaroMove(board, aiSymbol, winTarget);
   }
 
   private getRandomMove(board: (PlayerSymbol | null)[][]): CellPosition {
@@ -122,12 +123,10 @@ export class AIService {
   }
 
   private check3x3Winner(board: (PlayerSymbol | null)[][]): PlayerSymbol | null {
-    // Rows & Cols
     for (let i = 0; i < 3; i++) {
       if (board[i][0] && board[i][0] === board[i][1] && board[i][1] === board[i][2]) return board[i][0];
       if (board[0][i] && board[0][i] === board[1][i] && board[1][i] === board[2][i]) return board[0][i];
     }
-    // Diagonals
     if (board[0][0] && board[0][0] === board[1][1] && board[1][1] === board[2][2]) return board[0][0];
     if (board[0][2] && board[0][2] === board[1][1] && board[1][1] === board[2][0]) return board[0][2];
 
@@ -185,14 +184,17 @@ export class AIService {
     return this.getRandomMove(board);
   }
 
-  // --- Caro 10x10 / 15x15 Fast Tactical Heuristic AI ---
-  private getCaroMove(board: (PlayerSymbol | null)[][], aiSymbol: PlayerSymbol): CellPosition {
+  // --- Caro & 5x5 Tactical Heuristic AI ---
+  private getCaroMove(
+    board: (PlayerSymbol | null)[][],
+    aiSymbol: PlayerSymbol,
+    winTarget: number = 5
+  ): CellPosition {
     const size = board.length;
     const humanSymbol: PlayerSymbol = aiSymbol === 'X' ? 'O' : 'X';
     let maxScore = -1;
     let bestMoves: CellPosition[] = [];
 
-    // If board is empty, play center
     const center = Math.floor(size / 2);
     if (!board[center][center]) {
       return { row: center, col: center };
@@ -201,15 +203,12 @@ export class AIService {
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
         if (!board[r][c]) {
-          // Check if there is any neighbour within 2 distance to prune empty board space
           if (!this.hasNeighbor(board, r, c, 2)) continue;
 
-          // Score offensive (AI attack) and defensive (block opponent)
-          const attackScore = this.evaluateCaroPoint(board, r, c, aiSymbol);
-          const defenseScore = this.evaluateCaroPoint(board, r, c, humanSymbol);
+          const attackScore = this.evaluateCaroPoint(board, r, c, aiSymbol, winTarget);
+          const defenseScore = this.evaluateCaroPoint(board, r, c, humanSymbol, winTarget);
 
-          // Combined tactical score: prioritize defense slightly if opponent has critical line
-          const totalScore = attackScore >= 10000 ? attackScore * 2 : attackScore + Math.floor(defenseScore * 1.15);
+          const totalScore = attackScore >= 10000 ? attackScore * 2 : attackScore + Math.floor(defenseScore * 1.2);
 
           if (totalScore > maxScore) {
             maxScore = totalScore;
@@ -243,7 +242,13 @@ export class AIService {
     return false;
   }
 
-  private evaluateCaroPoint(board: (PlayerSymbol | null)[][], row: number, col: number, player: PlayerSymbol): number {
+  private evaluateCaroPoint(
+    board: (PlayerSymbol | null)[][],
+    row: number,
+    col: number,
+    player: PlayerSymbol,
+    winTarget: number = 5
+  ): number {
     const size = board.length;
     const directions = [
       [0, 1],  // Horizontal
@@ -282,20 +287,16 @@ export class AIService {
         openEnds++;
       }
 
-      // Scoring table
-      if (count >= 5) {
-        totalPoint += 100000; // Winning move!
-      } else if (count === 4) {
-        if (openEnds === 2) totalPoint += 10000; // Open 4 (unstoppable)
-        else if (openEnds === 1) totalPoint += 2500; // Blocked 4
-      } else if (count === 3) {
-        if (openEnds === 2) totalPoint += 3000; // Open 3 (dangerous)
-        else if (openEnds === 1) totalPoint += 500;
-      } else if (count === 2) {
-        if (openEnds === 2) totalPoint += 200;
-        else if (openEnds === 1) totalPoint += 50;
+      if (count >= winTarget) {
+        totalPoint += 100000;
+      } else if (count === winTarget - 1) {
+        if (openEnds === 2) totalPoint += 12000;
+        else if (openEnds === 1) totalPoint += 3000;
+      } else if (count === winTarget - 2) {
+        if (openEnds === 2) totalPoint += 3500;
+        else if (openEnds === 1) totalPoint += 600;
       } else if (count === 1) {
-        if (openEnds === 2) totalPoint += 10;
+        if (openEnds === 2) totalPoint += 20;
       }
     }
 
